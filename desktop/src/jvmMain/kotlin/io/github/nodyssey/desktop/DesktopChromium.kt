@@ -7,14 +7,12 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.awt.SwingPanel
+import com.sun.net.httpserver.HttpServer
 import io.github.nodyssey.core.NodeSeekSite
 import io.github.nodyssey.ui.login.DesktopWebView
 import io.github.nodyssey.ui.login.DesktopWebViewRequest
 import io.github.plaza.core.net.UserAgent
 import kotlinx.coroutines.delay
-import kotlinx.serialization.json.Json
-import kotlinx.serialization.json.jsonObject
-import kotlinx.serialization.json.jsonPrimitive
 import me.friwi.jcefmaven.CefAppBuilder
 import okhttp3.Cookie
 import org.cef.browser.CefBrowser
@@ -38,6 +36,7 @@ import org.cef.network.CefCookie
 import org.cef.network.CefCookieManager
 import org.cef.network.CefRequest
 import org.cef.network.CefResponse
+import java.net.InetSocketAddress
 import java.net.URI
 import java.nio.file.Files
 import java.nio.file.Path
@@ -58,25 +57,29 @@ internal class DesktopChromium(directory: Path) : AutoCloseable {
     }.build()
 
     val userAgent: UserAgent = runCatching {
+        val agent = CompletableFuture<String>()
+        val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
         val client = cef.createClient()
-        val ready = CompletableFuture<CefBrowser>()
-        client.addLifeSpanHandler(object : CefLifeSpanHandlerAdapter() {
-            override fun onAfterCreated(browser: CefBrowser) {
-                ready.complete(browser)
-            }
-        })
-        val browser = client.createBrowser("about:blank", false, false)
         try {
-            browser.createImmediately()
-            val started = ready.get(15, TimeUnit.SECONDS)
-            started.devToolsClient.use { devtools ->
-                val payload = devtools.executeDevToolsMethod("Browser.getVersion").get(10, TimeUnit.SECONDS)
-                val value = Json.parseToJsonElement(payload).jsonObject.getValue("userAgent").jsonPrimitive.content
-                UserAgent(value, true)
+            server.createContext("/ua") { exchange ->
+                exchange.use {
+                    val userAgent = it.requestHeaders.getFirst("User-Agent")
+                    if (!userAgent.isNullOrBlank()) agent.complete(userAgent)
+                    it.sendResponseHeaders(204, -1)
+                }
+            }
+            server.start()
+            val probeUrl = "http://127.0.0.1:${server.address.port}/ua"
+            val browser = client.createBrowser(probeUrl, false, false)
+            try {
+                browser.createImmediately()
+                UserAgent(agent.get(10, TimeUnit.SECONDS), true)
+            } finally {
+                browser.close(true)
             }
         } finally {
-            browser.close(true)
             client.dispose()
+            server.stop(0)
         }
     }.getOrElse {
         cef.dispose()

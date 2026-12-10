@@ -15,3 +15,5 @@
 仓库处于开发中。可在 [Windows 构建](https://github.com/kirafishy/nodyssey-pc/actions/workflows/windows.yml) 查看最新编译和测试状态。
 
 安装包和托盘图标由仓库保留的上游圆形启动图标转换，来源为 `app/src/main/res/mipmap-xxxhdpi/ic_launcher_round.webp`。
+
+Windows 本机已通过 322 项 JVM 测试，生成 MSI，并用打包后的运行参数启动了桌面窗口。账号相关功能仍需真实站点会话验收。
