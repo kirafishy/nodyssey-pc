@@ -116,7 +116,7 @@ internal class DesktopOfflineScheduler(
 internal fun windowsWifiConnected(): Boolean = runCatching {
     val process = ProcessBuilder(
         "powershell.exe", "-NoProfile", "-NonInteractive", "-Command",
-        """if (Get-NetAdapter -Physical | Where-Object { $_.Status -eq 'Up' -and $_.NdisPhysicalMedium -in 1,9 }) { exit 0 }; exit 1""",
+        """if (Get-NetAdapter -Physical | Where-Object { ${'$'}_.Status -eq 'Up' -and ${'$'}_.NdisPhysicalMedium -in 1,9 }) { exit 0 }; exit 1""",
     ).redirectErrorStream(true).start()
     try {
         process.waitFor(10, TimeUnit.SECONDS) && process.exitValue() == 0

@@ -5,6 +5,7 @@ import androidx.room.Room
 import androidx.sqlite.driver.bundled.BundledSQLiteDriver
 import io.github.nodyssey.core.ActiveSite
 import io.github.nodyssey.core.NodeSeekSite
+import io.github.nodyssey.core.net.AppDns
 import io.github.nodyssey.core.net.AppProxyAuthenticator
 import io.github.nodyssey.core.net.AppProxySelector
 import io.github.nodyssey.core.net.AppSocksAuthenticator

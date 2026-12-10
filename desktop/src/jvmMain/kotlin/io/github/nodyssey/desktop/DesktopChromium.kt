@@ -38,9 +38,11 @@ import org.cef.network.CefCookie
 import org.cef.network.CefCookieManager
 import org.cef.network.CefRequest
 import org.cef.network.CefResponse
+import java.net.URI
 import java.nio.file.Files
 import java.nio.file.Path
 import java.util.Date
+import java.util.concurrent.CompletableFuture
 import java.util.concurrent.TimeUnit
 import javax.swing.SwingUtilities
 
@@ -57,10 +59,17 @@ internal class DesktopChromium(directory: Path) : AutoCloseable {
 
     val userAgent: UserAgent = runCatching {
         val client = cef.createClient()
+        val ready = CompletableFuture<CefBrowser>()
+        client.addLifeSpanHandler(object : CefLifeSpanHandlerAdapter() {
+            override fun onAfterCreated(browser: CefBrowser) {
+                ready.complete(browser)
+            }
+        })
         val browser = client.createBrowser("about:blank", false, false)
         try {
             browser.createImmediately()
-            browser.devToolsClient.use { devtools ->
+            val started = ready.get(15, TimeUnit.SECONDS)
+            started.devToolsClient.use { devtools ->
                 val payload = devtools.executeDevToolsMethod("Browser.getVersion").get(10, TimeUnit.SECONDS)
                 val value = Json.parseToJsonElement(payload).jsonObject.getValue("userAgent").jsonPrimitive.content
                 UserAgent(value, true)
@@ -185,6 +194,7 @@ internal class DesktopChromium(directory: Path) : AutoCloseable {
             response.mimeType = "text/html"
             response.setHeaderByName("Cache-Control", "no-store", true)
             response.setHeaderByName("Content-Type", "text/html; charset=utf-8", true)
+            response.setHeaderByName("X-Content-Type-Options", "nosniff", true)
             responseLength.set(document.size)
         }
 
