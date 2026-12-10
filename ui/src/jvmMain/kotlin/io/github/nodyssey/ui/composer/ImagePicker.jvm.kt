@@ -2,14 +2,16 @@ package io.github.nodyssey.ui.composer
 
 import androidx.compose.runtime.Composable
 import io.github.nodyssey.data.composer.PickedImage
+import io.github.nodyssey.ui.common.chooseDesktopFiles
 
-/**
- * No picker here yet — see `ImageSamplePicker.jvm.kt` for the same note. The composer's 图片 button
- * is what reaches this, and it does nothing rather than opening something that cannot upload.
- */
 @Composable
 actual fun rememberImagePicker(
     maxItems: Int,
     fallbackName: String,
     onPicked: (List<PickedImage>) -> Unit,
-): () -> Unit = {}
+): () -> Unit = {
+    val images = chooseDesktopFiles("选择图片", multiple = maxItems > 1)
+        .take(maxItems)
+        .map { PickedImage(it.absolutePath, it.name.ifBlank { fallbackName }) }
+    if (images.isNotEmpty()) onPicked(images)
+}

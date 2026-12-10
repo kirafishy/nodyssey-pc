@@ -1,0 +1,31 @@
+name: Windows 构建
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    name: 验证 Windows 桌面程序
+    runs-on: windows-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: gradle
+      - name: 安装 Android SDK
+        run: sdkmanager "platforms;android-37.0"
+      - name: 编译并运行 JVM 测试
+        run: .\gradlew.bat :desktop:jvmTest :shared:jvmTest :gallery:jvmTest --console=plain
+      - name: 生成 Windows 应用目录
+        run: .\gradlew.bat :desktop:createDistributable --console=plain

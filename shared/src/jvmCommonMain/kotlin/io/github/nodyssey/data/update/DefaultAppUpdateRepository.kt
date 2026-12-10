@@ -38,6 +38,7 @@ class DefaultAppUpdateRepository(
     private val scope: CoroutineScope,
     private val currentVersionName: String,
     private val downloadDirectory: File,
+    private val assetExtension: String = "apk",
 ) : AppUpdateRepository {
     private val mutableState = MutableStateFlow(AppUpdateState())
     override val state: StateFlow<AppUpdateState> = mutableState.asStateFlow()
@@ -216,8 +217,8 @@ class DefaultAppUpdateRepository(
     /** Makes the directory, clears anything left from another version, and names this release's APK. */
     private fun prepareTarget(release: AppRelease): File {
         downloadDirectory.mkdirs()
-        val name = release.assetName.takeIf { it.endsWith(".apk", ignoreCase = true) }
-            ?: "nodyssey-${release.versionName}.apk"
+        val name = release.assetName.takeIf { it.endsWith(".$assetExtension", ignoreCase = true) }
+            ?: "nodyssey-${release.versionName}.$assetExtension"
         downloadDirectory
             .listFiles()
             ?.filter { it.name != name && it.name != name + PART_SUFFIX }

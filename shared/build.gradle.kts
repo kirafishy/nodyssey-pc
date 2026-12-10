@@ -193,6 +193,13 @@ kotlin {
     }
 
     sourceSets {
+        named("jvmCommonMain") {
+            dependencies {
+                implementation(libs.okhttp)
+                implementation(libs.okhttp.dnsoverhttps)
+            }
+        }
+
         commonMain.dependencies {
             // The rich-text tree, which the parsers below produce and the screens above draw. `api`
             // because it is on this module's surface everywhere: `PostContent` holds a `RichNode`.

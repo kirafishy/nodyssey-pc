@@ -364,14 +364,16 @@ private fun AvatarEditor(
                         }
                     }
                     DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
-                        DropdownMenuItem(
-                            text = { Text(stringResource(Res.string.account_avatar_take_photo)) },
-                            leadingIcon = { Icon(PlazaIcons.PhotoCamera, contentDescription = null) },
-                            onClick = {
-                                menuOpen = false
-                                picker.takePhoto()
-                            },
-                        )
+                        picker.takePhoto?.let { takePhoto ->
+                            DropdownMenuItem(
+                                text = { Text(stringResource(Res.string.account_avatar_take_photo)) },
+                                leadingIcon = { Icon(PlazaIcons.PhotoCamera, contentDescription = null) },
+                                onClick = {
+                                    menuOpen = false
+                                    takePhoto()
+                                },
+                            )
+                        }
                         DropdownMenuItem(
                             text = { Text(stringResource(Res.string.account_avatar_pick)) },
                             leadingIcon = { Icon(PlazaIcons.Image, contentDescription = null) },

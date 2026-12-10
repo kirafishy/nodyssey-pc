@@ -20,7 +20,7 @@ data class PendingAvatar(
 
 /** The two avatar sources 个人信息 offers, handed to the screen as plain callbacks. */
 internal class AvatarPickerController(
-    val takePhoto: () -> Unit,
+    val takePhoto: (() -> Unit)?,
     val pickImage: () -> Unit,
 )
 
