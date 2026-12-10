@@ -145,7 +145,7 @@ private fun runDesktop(directory: Path, args: Array<String>): Site? {
                     true
                 },
             ) {
-                val webView = browser.getOrNull()?.view(container.cookies)
+                val webView = remember(container) { browser.getOrNull()?.view(container.cookies) }
                 CompositionLocalProvider(
                     LocalDesktopWebView provides webView,
                     LocalDesktopSiteSwitcher provides { site ->

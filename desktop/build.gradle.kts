@@ -14,9 +14,9 @@ kotlin {
         jvmMain.dependencies {
             implementation(project(":ui"))
             implementation(project(":shared"))
-            implementation(compose.desktop.currentOs)
             implementation(libs.androidx.sqlite.bundled)
             implementation(libs.androidx.datastore.preferences)
+            implementation(libs.coil.compose)
             implementation(libs.coil.network.okhttp)
             implementation(libs.coil.svg)
             implementation("me.friwi:jcefmaven:152.0.6")
@@ -36,17 +36,25 @@ kotlin {
     }
 }
 
-val versionSource = layout.buildDirectory.dir("generated/desktop-version")
-val versionName = providers.gradleProperty("nodyssey.versionName")
-val generateDesktopVersion by tasks.registering {
-    inputs.property("versionName", versionName)
-    outputs.dir(versionSource)
-    doLast {
-        versionSource.get().asFile.resolve("DesktopBuild.kt").apply {
+abstract class GenerateDesktopVersion : DefaultTask() {
+    @get:Input
+    abstract val versionName: Property<String>
+
+    @get:OutputDirectory
+    abstract val targetDirectory: DirectoryProperty
+
+    @TaskAction
+    fun generate() {
+        targetDirectory.get().asFile.resolve("DesktopBuild.kt").apply {
             parentFile.mkdirs()
             writeText("package io.github.nodyssey.desktop\ninternal object DesktopBuild { const val version = \"${versionName.get()}\" }\n")
         }
     }
+}
+
+val generateDesktopVersion = tasks.register<GenerateDesktopVersion>("generateDesktopVersion") {
+    versionName.set(providers.gradleProperty("nodyssey.versionName"))
+    targetDirectory.set(layout.buildDirectory.dir("generated/desktop-version"))
 }
 kotlin.sourceSets.named("jvmMain") {
     kotlin.srcDir(generateDesktopVersion)

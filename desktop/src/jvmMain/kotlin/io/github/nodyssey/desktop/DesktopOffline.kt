@@ -30,7 +30,7 @@ internal class DesktopOfflineFiles(private val directory: Path) : OfflineFileSto
 
     override fun hasStored(url: String): Boolean = fileOf(url) != null
 
-    fun fileOf(url: String): Path? = directory.resolve(nameOf(url)).takeIf(Files::isRegularFile)
+    fun fileOf(url: String): Path? = directory.resolve(nameOf(url)).takeIf { Files.isRegularFile(it) }
 
     override fun write(name: String, bytes: ByteArray): Long {
         require(name.matches(Regex("[0-9a-f]{64}")))
