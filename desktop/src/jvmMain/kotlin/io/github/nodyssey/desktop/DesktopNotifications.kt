@@ -14,12 +14,11 @@ import io.github.plaza.core.runCatchingExceptCancellation
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.isActive
-import java.awt.Color
 import java.awt.MenuItem
 import java.awt.PopupMenu
 import java.awt.SystemTray
 import java.awt.TrayIcon
-import java.awt.image.BufferedImage
+import javax.imageio.ImageIO
 import java.time.LocalTime
 import java.util.concurrent.TimeUnit
 
@@ -32,6 +31,7 @@ internal class DesktopNotifications(
     private var current: LaunchRequest? = null
 
     private val icon = createTrayIcon()
+    val available get() = icon != null
 
     suspend fun poll() = kotlinx.coroutines.coroutineScope {
         if (icon == null) return@coroutineScope
@@ -102,17 +102,7 @@ internal class DesktopNotifications(
     private fun createTrayIcon(): TrayIcon? {
         if (!SystemTray.isSupported()) return null
         return runCatching {
-            val image = BufferedImage(32, 32, BufferedImage.TYPE_INT_ARGB)
-            val graphics = image.createGraphics()
-            try {
-                graphics.color = Color(0x135E66)
-                graphics.fillRoundRect(0, 0, 32, 32, 8, 8)
-                graphics.color = Color.WHITE
-                graphics.font = graphics.font.deriveFont(java.awt.Font.BOLD, 23f)
-                graphics.drawString("N", 7, 24)
-            } finally {
-                graphics.dispose()
-            }
+            val image = checkNotNull(javaClass.getResourceAsStream("/nodyssey.png")).use(ImageIO::read)
             val menu = PopupMenu().apply {
                 add(MenuItem("打开 Nodyssey PC").apply { addActionListener { open(null) } })
                 add(MenuItem("退出").apply { addActionListener { exit() } })

@@ -70,6 +70,7 @@ compose.desktop {
             licenseFile.set(rootProject.file("LICENSE"))
             includeAllModules = true
             windows {
+                iconFile.set(project.file("src/jvmMain/resources/nodyssey.ico"))
                 menu = true
                 shortcut = true
                 perUserInstall = true

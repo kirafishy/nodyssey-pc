@@ -4,7 +4,9 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.input.key.Key
@@ -120,18 +122,23 @@ private fun runDesktop(directory: Path, args: Array<String>): Site? {
 
         application {
             var visible by remember { mutableStateOf(true) }
+            var raiseWindow by remember { mutableIntStateOf(0) }
+            val currentSettings by container.settingsRepository.settings.collectAsState(initial = settings)
             val closeApp = ::exitApplication
             val notifications = remember {
                 DesktopNotifications(container, open = { target ->
                     if (target != null) request = target
                     visible = true
+                    raiseWindow++
                 }, exit = closeApp)
             }
             DisposableEffect(notifications) { onDispose { notifications.close() } }
             LaunchedEffect(notifications) { withContext(Dispatchers.IO) { notifications.poll() } }
             val state = rememberWindowState(width = 1240.dp, height = 860.dp)
             Window(
-                onCloseRequest = closeApp,
+                onCloseRequest = {
+                    if (notifications.available && currentSettings.notificationsEnabled) visible = false else closeApp()
+                },
                 visible = visible,
                 state = state,
                 title = "Nodyssey PC",
@@ -145,6 +152,12 @@ private fun runDesktop(directory: Path, args: Array<String>): Site? {
                     true
                 },
             ) {
+                LaunchedEffect(raiseWindow) {
+                    if (raiseWindow > 0) {
+                        state.isMinimized = false
+                        window.toFront()
+                    }
+                }
                 val webView = remember(container) { browser.getOrNull()?.view(container.cookies) }
                 CompositionLocalProvider(
                     LocalDesktopWebView provides webView,

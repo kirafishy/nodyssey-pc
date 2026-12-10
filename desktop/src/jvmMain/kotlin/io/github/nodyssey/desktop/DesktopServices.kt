@@ -118,10 +118,13 @@ internal class DesktopCrashReports(
         val previous = Thread.getDefaultUncaughtExceptionHandler()
         Thread.setDefaultUncaughtExceptionHandler { thread, error ->
             runCatching {
-                val trace = error.stackTraceToString().take(64_000)
+                val trace = generateSequence(error) { it.cause }.take(8)
+                    .joinToString("\n") { cause ->
+                        cause.javaClass.name + "\n" + cause.stackTrace.take(100).joinToString("\n") { "    $it" }
+                    }.take(64_000)
                 Files.writeString(file, "${System.currentTimeMillis()}\n$version\n${thread.name}\n$trace")
             }
-            previous?.uncaughtException(thread, error) ?: thread.threadGroup?.let { System.err.println(error.javaClass.name) }
+            if (previous == null) System.err.println(error.javaClass.name) else previous.uncaughtException(thread, error)
         }
     }
 

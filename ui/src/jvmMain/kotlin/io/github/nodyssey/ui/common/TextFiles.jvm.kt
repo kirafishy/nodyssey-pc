@@ -7,7 +7,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 @Composable
-internal actual fun rememberTextFilePicker(onPicked: (String?) -> Unit): (() -> Unit) {
+internal actual fun rememberTextFilePicker(onPicked: (String?) -> Unit): (() -> Unit)? {
     val scope = rememberCoroutineScope()
     return {
         val file = chooseDesktopFiles("打开文本文件").firstOrNull()
@@ -30,7 +30,7 @@ internal actual fun rememberTextFileSaver(
     fileName: String,
     text: suspend () -> String,
     onSaved: (Boolean) -> Unit,
-): (() -> Unit) {
+): (() -> Unit)? {
     val scope = rememberCoroutineScope()
     return {
         val file = chooseDesktopFiles("保存文本文件", fileName = fileName).firstOrNull()

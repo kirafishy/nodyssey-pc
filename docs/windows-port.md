@@ -13,3 +13,5 @@
 | 分发 | Compose 安装包任务和 Windows CI 已配置 | 安装包实测、桌面发布渠道和更新清单 |
 
 仓库处于开发中。可在 [Windows 构建](https://github.com/kirafishy/nodyssey-pc/actions/workflows/windows.yml) 查看最新编译和测试状态。
+
+安装包和托盘图标由仓库保留的上游圆形启动图标转换，来源为 `app/src/main/res/mipmap-xxxhdpi/ic_launcher_round.webp`。

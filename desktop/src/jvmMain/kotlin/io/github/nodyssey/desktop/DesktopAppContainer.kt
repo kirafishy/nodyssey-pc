@@ -126,7 +126,9 @@ import java.util.Locale
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.cancel
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import okhttp3.ConnectionPool
@@ -463,7 +465,7 @@ internal class DesktopAppContainer(
     override val appCacheStore: AppCacheStore = DesktopAppCache(directory.resolve("cache"), dispatchers)
 
     override fun close() {
-        appScope.cancel()
+        runBlocking { appScope.coroutineContext[Job]?.cancelAndJoin() }
         if (databaseDelegate.isInitialized()) database.close()
         connectionPool.evictAll()
     }
