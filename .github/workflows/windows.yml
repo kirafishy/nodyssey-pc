@@ -24,7 +24,9 @@ jobs:
           java-version: '21'
           cache: gradle
       - name: 安装 Android SDK
-        run: sdkmanager "platforms;android-37.0"
+        uses: android-actions/setup-android@v4
+        with:
+          packages: 'platforms;android-37.0'
       - name: 编译并运行 JVM 测试
         run: .\gradlew.bat :desktop:jvmTest :shared:jvmTest :gallery:jvmTest --console=plain
       - name: 生成 Windows 应用目录

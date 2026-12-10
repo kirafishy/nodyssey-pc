@@ -26,6 +26,14 @@ data class DesktopWebViewRequest(
 interface DesktopWebView {
     @Composable
     fun Content(request: DesktopWebViewRequest, modifier: Modifier)
+
+    @Composable
+    fun Turnstile(
+        document: String,
+        resetSignal: Int,
+        onMessage: (kind: String, value: String) -> Unit,
+        modifier: Modifier,
+    )
 }
 
 val LocalDesktopWebView = staticCompositionLocalOf<DesktopWebView?> { null }

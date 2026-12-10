@@ -18,13 +18,26 @@ import kotlinx.serialization.json.jsonPrimitive
 import me.friwi.jcefmaven.CefAppBuilder
 import okhttp3.Cookie
 import org.cef.browser.CefBrowser
+import org.cef.browser.CefMessageRouter
 import org.cef.browser.CefFrame
+import org.cef.callback.CefCallback
+import org.cef.callback.CefQueryCallback
+import org.cef.callback.CefResourceReadCallback
 import org.cef.handler.CefLifeSpanHandlerAdapter
 import org.cef.handler.CefLoadHandlerAdapter
+import org.cef.handler.CefMessageRouterHandlerAdapter
+import org.cef.handler.CefResourceHandler
+import org.cef.handler.CefResourceHandlerAdapter
+import org.cef.handler.CefResourceRequestHandler
+import org.cef.handler.CefResourceRequestHandlerAdapter
+import org.cef.misc.BoolRef
+import org.cef.misc.IntRef
+import org.cef.misc.StringRef
 import org.cef.handler.CefRequestHandlerAdapter
 import org.cef.network.CefCookie
 import org.cef.network.CefCookieManager
 import org.cef.network.CefRequest
+import org.cef.network.CefResponse
 import java.nio.file.Files
 import java.nio.file.Path
 import java.util.Date
@@ -82,6 +95,112 @@ internal class DesktopChromium(directory: Path) : AutoCloseable {
                 }
             }
         }
+
+        @Composable
+        override fun Turnstile(
+            document: String,
+            resetSignal: Int,
+            onMessage: (String, String) -> Unit,
+            modifier: Modifier,
+        ) {
+            val callback = rememberUpdatedState(onMessage)
+            val page = remember(document) { TurnstilePage(document) { kind, value -> callback.value(kind, value) } }
+            SwingPanel(factory = { page.browser.uiComponent }, modifier = modifier)
+            DisposableEffect(page) {
+                onDispose { page.close() }
+            }
+            LaunchedEffect(page, resetSignal) {
+                if (resetSignal != 0) page.browser.executeJavaScript("nsTurnstileReset()", page.url, 0)
+            }
+        }
+    }
+
+    private inner class TurnstilePage(document: String, onMessage: (String, String) -> Unit) : AutoCloseable {
+        val url = NodeSeekSite.BASE_URL + "/.nodyssey-desktop/turnstile"
+        private val client = cef.createClient()
+        @Volatile
+        private var closed = false
+        private val messageHandler = object : CefMessageRouterHandlerAdapter() {
+            override fun onQuery(
+                browser: CefBrowser, frame: CefFrame, queryId: Long, request: String,
+                persistent: Boolean, callback: CefQueryCallback,
+            ): Boolean {
+                if (!frame.isMain || frame.url != url || request.length > 4096) return false
+                val split = request.indexOf(':')
+                if (split < 1) return false
+                val kind = request.substring(0, split)
+                if (kind !in setOf("token", "expired", "error")) return false
+                callback.success("")
+                SwingUtilities.invokeLater { if (!closed) onMessage(kind, request.substring(split + 1)) }
+                return true
+            }
+        }
+        private val router = CefMessageRouter.create(messageHandler)
+
+        init {
+            val bridge = "<script>window.__nsBridge={post:(kind,value)=>cefQuery({request:kind+':'+value})};</script>"
+            val html = document.replace("<meta charset=\"utf-8\">", "<meta charset=\"utf-8\">$bridge").encodeToByteArray()
+            client.addMessageRouter(router)
+            client.addLifeSpanHandler(object : CefLifeSpanHandlerAdapter() {
+                override fun onBeforePopup(browser: CefBrowser, frame: CefFrame, targetUrl: String, targetFrameName: String) = true
+            })
+            client.addRequestHandler(object : CefRequestHandlerAdapter() {
+                override fun onBeforeBrowse(browser: CefBrowser, frame: CefFrame, request: CefRequest, userGesture: Boolean, isRedirect: Boolean): Boolean =
+                    if (frame.isMain) request.url != url else !isChallengeOrigin(request.url)
+
+                override fun getResourceRequestHandler(
+                    browser: CefBrowser, frame: CefFrame, request: CefRequest, isNavigation: Boolean,
+                    isDownload: Boolean, requestInitiator: String, disableDefaultHandling: BoolRef,
+                ): CefResourceRequestHandler = object : CefResourceRequestHandlerAdapter() {
+                    override fun onBeforeResourceLoad(browser: CefBrowser, frame: CefFrame, request: CefRequest): Boolean =
+                        request.url != url && !isChallengeOrigin(request.url)
+
+                    override fun getResourceHandler(browser: CefBrowser, frame: CefFrame, request: CefRequest): CefResourceHandler? =
+                        if (frame.isMain && request.url == url) TurnstileDocument(html) else null
+                }
+            })
+        }
+
+        val browser = client.createBrowser(url, false, false)
+
+        override fun close() {
+            closed = true
+            browser.close(true)
+            client.removeMessageRouter(router)
+            router.dispose()
+            client.dispose()
+        }
+    }
+
+    private class TurnstileDocument(private val document: ByteArray) : CefResourceHandlerAdapter() {
+        private var offset = 0
+
+        override fun open(request: CefRequest, handleRequest: BoolRef, callback: CefCallback): Boolean {
+            handleRequest.set(true)
+            return true
+        }
+
+        override fun getResponseHeaders(response: CefResponse, responseLength: IntRef, redirectUrl: StringRef) {
+            response.status = 200
+            response.mimeType = "text/html"
+            response.setHeaderByName("Cache-Control", "no-store", true)
+            response.setHeaderByName("Content-Type", "text/html; charset=utf-8", true)
+            responseLength.set(document.size)
+        }
+
+        override fun read(dataOut: ByteArray, bytesToRead: Int, bytesRead: IntRef, callback: CefResourceReadCallback): Boolean {
+            val count = minOf(bytesToRead, document.size - offset)
+            bytesRead.set(count)
+            if (count <= 0) return false
+            document.copyInto(dataOut, startIndex = offset, endIndex = offset + count)
+            offset += count
+            return true
+        }
+    }
+
+    private fun isChallengeOrigin(url: String): Boolean {
+        val origin = runCatching { URI(url) }.getOrNull() ?: return false
+        return origin.scheme == "https" && origin.host == "challenges.cloudflare.com" && origin.port in setOf(-1, 443)
     }
 
     private inner class BrowserPage(
@@ -90,6 +209,8 @@ internal class DesktopChromium(directory: Path) : AutoCloseable {
     ) : AutoCloseable {
         private val manager = CefCookieManager.getGlobalManager()
         private val client = cef.createClient()
+        @Volatile
+        private var closed = false
         private var lastSnapshot = emptyMap<Triple<String, String, String>, Cookie>()
 
         init {
@@ -140,6 +261,7 @@ internal class DesktopChromium(directory: Path) : AutoCloseable {
         fun snapshot() {
             val current = mutableMapOf<Triple<String, String, String>, Cookie>()
             manager.visitAllCookies { cefCookie, count, total, _ ->
+                if (closed) return@visitAllCookies false
                 fromBrowser(cefCookie)?.let { cookie ->
                     current[Triple(cookie.name, cookie.domain, cookie.path)] = cookie
                 }
@@ -172,6 +294,7 @@ internal class DesktopChromium(directory: Path) : AutoCloseable {
         }
 
         override fun close() {
+            closed = true
             browser.close(true)
             client.dispose()
         }
